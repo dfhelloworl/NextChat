@@ -98,6 +98,7 @@ export enum StoreKey {
   Sync = "sync",
   SdList = "sd-list",
   Mcp = "mcp-store",
+  Shortcut = "shortcut-store",
 }
 
 export const DEFAULT_SIDEBAR_WIDTH = 300;
