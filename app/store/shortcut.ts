@@ -49,7 +49,7 @@ export const useShortcutStore = createPersistStore(
       return shortcuts;
     },
 
-    update(id: string, updater: (shortcut: Shortcut) => void) {
+    updateShortcut(id: string, updater: (shortcut: Shortcut) => void) {
       const shortcuts = { ...get().shortcuts };
       const shortcut = shortcuts[id];
       if (shortcut) {

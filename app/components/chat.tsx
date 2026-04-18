@@ -1157,7 +1157,7 @@ function _Chat() {
           ];
         });
         showToast(`已应用快捷指令: ${prompt.triggerWord || prompt.content}`);
-        setUserInput("");
+        setUserInput(prompt.systemPrompt);
       } else {
         const matchedChatCommand = chatCommands.match(prompt.content);
         if (matchedChatCommand.matched) {
