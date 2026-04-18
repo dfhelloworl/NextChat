@@ -2,6 +2,58 @@ import { useEffect } from "react";
 import { useSearchParams } from "react-router-dom";
 import Locale from "./locales";
 
+export interface ShortcutCommand {
+  key: string;
+  title: string;
+  description: string;
+  systemPrompt: string;
+}
+
+export const shortcutCommands: ShortcutCommand[] = [
+  {
+    key: "translate",
+    title: "翻译",
+    description: "将文本翻译成指定语言",
+    systemPrompt:
+      "请将以下文本翻译成中文。如果文本已经是中文，请翻译成英文。请只输出翻译结果，不要输出其他内容：\n",
+  },
+  {
+    key: "explain",
+    title: "解释",
+    description: "解释概念或代码",
+    systemPrompt: "请详细解释以下内容，包括其定义、用途和关键要点：\n",
+  },
+  {
+    key: "summarize",
+    title: "总结",
+    description: "总结长文本",
+    systemPrompt: "请用简洁的语言总结以下内容，保留核心要点：\n",
+  },
+  {
+    key: "code-review",
+    title: "代码审查",
+    description: "审查代码并提供改进建议",
+    systemPrompt: "请审查以下代码，分析可能的问题、性能优化点和改进建议：\n",
+  },
+];
+
+export function findShortcutCommand(
+  input: string,
+): ShortcutCommand | undefined {
+  if (!input.startsWith("/")) return undefined;
+  const commandKey = input.slice(1).toLowerCase().trim();
+  return shortcutCommands.find((cmd) => cmd.key === commandKey);
+}
+
+export function searchShortcutCommands(input: string): ShortcutCommand[] {
+  if (!input.startsWith("/")) return [];
+  const searchText = input.slice(1).toLowerCase().trim();
+  if (searchText === "") return shortcutCommands;
+  return shortcutCommands.filter((cmd) =>
+    cmd.key.toLowerCase().startsWith(searchText),
+  );
+}
+
 type Command = (param: string) => void;
 interface Commands {
   fill?: Command;

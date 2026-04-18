@@ -111,7 +111,13 @@ import {
 import { Avatar } from "./emoji";
 import { ContextPrompts, MaskAvatar, MaskConfig } from "./mask";
 import { useMaskStore } from "../store/mask";
-import { ChatCommandPrefix, useChatCommand, useCommand } from "../command";
+import {
+  ChatCommandPrefix,
+  useChatCommand,
+  useCommand,
+  searchShortcutCommands,
+  shortcutCommands,
+} from "../command";
 import { prettyObject } from "../utils/format";
 import { ExportMessageModal } from "./exporter";
 import { getClientConfig } from "../config/client";
@@ -307,7 +313,10 @@ function useSubmitHandler() {
   };
 }
 
-export type RenderPrompt = Pick<Prompt, "title" | "content">;
+export type RenderPrompt = Pick<Prompt, "title" | "content"> & {
+  isShortcut?: boolean;
+  shortcutKey?: string;
+};
 
 export function PromptHints(props: {
   prompts: RenderPrompt[];
@@ -1096,8 +1105,29 @@ function _Chat() {
     } else if (!config.disablePromptHint && n < SEARCH_TEXT_LIMIT) {
       // check if need to trigger auto completion
       if (text.startsWith("/")) {
+        // 首先搜索快捷指令
+        const matchedShortcuts = searchShortcutCommands(text);
+
+        // 然后搜索普通的 prompts
         let searchText = text.slice(1);
-        onSearch(searchText);
+        const matchedPrompts = promptStore.search(searchText);
+
+        // 合并结果，快捷指令优先
+        const allHints: RenderPrompt[] = [
+          ...matchedShortcuts.map((cmd) => ({
+            title: `/${cmd.key} - ${cmd.title}`,
+            content: cmd.description,
+            isShortcut: true,
+            shortcutKey: cmd.key,
+          })),
+          ...matchedPrompts.map((p) => ({
+            title: p.title,
+            content: p.content,
+            isShortcut: false,
+          })),
+        ];
+
+        setPromptHints(allHints);
       }
     }
   };
@@ -1127,14 +1157,40 @@ function _Chat() {
     setTimeout(() => {
       setPromptHints([]);
 
-      const matchedChatCommand = chatCommands.match(prompt.content);
-      if (matchedChatCommand.matched) {
-        // if user is selecting a chat command, just trigger it
-        matchedChatCommand.invoke();
-        setUserInput("");
+      // 如果是快捷指令
+      if (prompt.isShortcut && prompt.shortcutKey) {
+        const shortcut = shortcutCommands.find(
+          (cmd) => cmd.key === prompt.shortcutKey,
+        );
+
+        if (shortcut) {
+          // 将输入框中的 "/xxx" 替换为对应的 system prompt 前缀
+          // 找到输入框中 "/xxx" 的位置并替换
+          const currentInput = userInput;
+          // 匹配 /xxx 格式的字符串
+          const shortcutMatch = currentInput.match(/^\/\w*/);
+
+          if (shortcutMatch) {
+            // 替换匹配的部分为 system prompt
+            const newInput =
+              shortcut.systemPrompt +
+              currentInput.slice(shortcutMatch[0].length);
+            setUserInput(newInput);
+          } else {
+            // 如果没有匹配到，直接在开头添加 system prompt
+            setUserInput(shortcut.systemPrompt + currentInput);
+          }
+        }
       } else {
-        // or fill the prompt
-        setUserInput(prompt.content);
+        const matchedChatCommand = chatCommands.match(prompt.content);
+        if (matchedChatCommand.matched) {
+          // if user is selecting a chat command, just trigger it
+          matchedChatCommand.invoke();
+          setUserInput("");
+        } else {
+          // or fill the prompt
+          setUserInput(prompt.content);
+        }
       }
       inputRef.current?.focus();
     }, 30);
