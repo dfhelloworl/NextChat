@@ -84,6 +84,7 @@ import dynamic from "next/dynamic";
 import { ChatControllerPool } from "../client/controller";
 import { DalleQuality, DalleStyle, ModelSize } from "../typing";
 import { Prompt, usePromptStore } from "../store/prompt";
+import { useShortcutStore } from "../store/shortcut";
 import Locale from "../locales";
 
 import { IconButton } from "./button";
@@ -307,7 +308,12 @@ function useSubmitHandler() {
   };
 }
 
-export type RenderPrompt = Pick<Prompt, "title" | "content">;
+export type RenderPrompt = Pick<Prompt, "title" | "content"> & {
+  isShortcut?: boolean;
+  shortcutId?: string;
+  systemPrompt?: string;
+  triggerWord?: string;
+};
 
 export function PromptHints(props: {
   prompts: RenderPrompt[];
@@ -1036,11 +1042,20 @@ function _Chat() {
 
   // prompt hints
   const promptStore = usePromptStore();
+  const shortcutStore = useShortcutStore();
   const [promptHints, setPromptHints] = useState<RenderPrompt[]>([]);
   const onSearch = useDebouncedCallback(
     (text: string) => {
       const matchedPrompts = promptStore.search(text);
-      setPromptHints(matchedPrompts);
+      const matchedShortcuts = shortcutStore.search(text).map((shortcut) => ({
+        title: shortcut.triggerWord,
+        content: shortcut.displayName,
+        isShortcut: true,
+        shortcutId: shortcut.id,
+        systemPrompt: shortcut.systemPrompt,
+        triggerWord: shortcut.triggerWord,
+      }));
+      setPromptHints([...matchedShortcuts, ...matchedPrompts]);
     },
     100,
     { leading: true, trailing: true },
@@ -1127,14 +1142,32 @@ function _Chat() {
     setTimeout(() => {
       setPromptHints([]);
 
-      const matchedChatCommand = chatCommands.match(prompt.content);
-      if (matchedChatCommand.matched) {
-        // if user is selecting a chat command, just trigger it
-        matchedChatCommand.invoke();
+      if (prompt.isShortcut && prompt.systemPrompt) {
+        chatStore.updateTargetSession(session, (session) => {
+          session.mask.context = [
+            ...session.mask.context,
+            {
+              role: "system",
+              content: prompt.systemPrompt!,
+              date: new Date().toLocaleString(),
+              id: prompt.shortcutId!,
+              streaming: false,
+              isError: false,
+            },
+          ];
+        });
+        showToast(`已应用快捷指令: ${prompt.triggerWord || prompt.content}`);
         setUserInput("");
       } else {
-        // or fill the prompt
-        setUserInput(prompt.content);
+        const matchedChatCommand = chatCommands.match(prompt.content);
+        if (matchedChatCommand.matched) {
+          // if user is selecting a chat command, just trigger it
+          matchedChatCommand.invoke();
+          setUserInput("");
+        } else {
+          // or fill the prompt
+          setUserInput(prompt.content);
+        }
       }
       inputRef.current?.focus();
     }, 30);
