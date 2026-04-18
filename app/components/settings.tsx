@@ -78,7 +78,7 @@ import {
   AI302,
 } from "../constant";
 import { Prompt, SearchService, usePromptStore } from "../store/prompt";
-import { Shortcut, useShortcutStore } from "../store/shortcut";
+import { useShortcutStore } from "../store/shortcut";
 import { ErrorBoundary } from "./error";
 import { InputRange } from "./input-range";
 import { useNavigate } from "react-router-dom";
@@ -253,15 +253,21 @@ function EditShortcutModal(props: {
   const shortcutStore = useShortcutStore();
   const existingShortcut = props.id ? shortcutStore.get(props.id) : undefined;
 
-  const [triggerWord, setTriggerWord] = useState(
-    existingShortcut?.triggerWord ?? "",
-  );
-  const [displayName, setDisplayName] = useState(
-    existingShortcut?.displayName ?? "",
-  );
-  const [systemPrompt, setSystemPrompt] = useState(
-    existingShortcut?.systemPrompt ?? "",
-  );
+  const [triggerWord, setTriggerWord] = useState("");
+  const [displayName, setDisplayName] = useState("");
+  const [systemPrompt, setSystemPrompt] = useState("");
+
+  useEffect(() => {
+    if (existingShortcut) {
+      setTriggerWord(existingShortcut.triggerWord);
+      setDisplayName(existingShortcut.displayName);
+      setSystemPrompt(existingShortcut.systemPrompt);
+    } else {
+      setTriggerWord("");
+      setDisplayName("");
+      setSystemPrompt("");
+    }
+  }, [props.id, existingShortcut]);
 
   const handleSave = () => {
     if (!triggerWord.trim()) {
@@ -278,10 +284,7 @@ function EditShortcutModal(props: {
     }
 
     const existingByTrigger = shortcutStore.getByTriggerWord(triggerWord);
-    if (
-      existingByTrigger &&
-      (!props.id || existingByTrigger.id !== props.id)
-    ) {
+    if (existingByTrigger && (!props.id || existingByTrigger.id !== props.id)) {
       showToast(Locale.Settings.Shortcut.EditModal.TriggerWordExists);
       return;
     }
@@ -433,10 +436,7 @@ function UserShortcutModal(props: { onClose?: () => void }) {
               </div>
             ) : (
               shortcuts.map((shortcut) => (
-                <div
-                  className={styles["user-prompt-item"]}
-                  key={shortcut.id}
-                >
+                <div className={styles["user-prompt-item"]} key={shortcut.id}>
                   <div className={styles["user-prompt-header"]}>
                     <div className={styles["user-prompt-title"]}>
                       <span className={styles["shortcut-trigger"]}>
@@ -447,9 +447,7 @@ function UserShortcutModal(props: { onClose?: () => void }) {
                       </span>
                     </div>
                     <div
-                      className={
-                        styles["user-prompt-content"] + " one-line"
-                      }
+                      className={styles["user-prompt-content"] + " one-line"}
                     >
                       {shortcut.systemPrompt}
                     </div>
@@ -480,10 +478,7 @@ function UserShortcutModal(props: { onClose?: () => void }) {
       </Modal>
 
       {(editingShortcutId !== undefined || isCreating) && (
-        <EditShortcutModal
-          id={editingShortcutId}
-          onClose={handleCloseEdit}
-        />
+        <EditShortcutModal id={editingShortcutId} onClose={handleCloseEdit} />
       )}
     </div>
   );
@@ -1708,44 +1703,44 @@ export function Settings() {
     </>
   );
 
-  const ai302ConfigComponent = accessStore.provider === ServiceProvider["302.AI"] && (
+  const ai302ConfigComponent = accessStore.provider ===
+    ServiceProvider["302.AI"] && (
     <>
       <ListItem
-          title={Locale.Settings.Access.AI302.Endpoint.Title}
-          subTitle={
-            Locale.Settings.Access.AI302.Endpoint.SubTitle +
-            AI302.ExampleEndpoint
+        title={Locale.Settings.Access.AI302.Endpoint.Title}
+        subTitle={
+          Locale.Settings.Access.AI302.Endpoint.SubTitle + AI302.ExampleEndpoint
+        }
+      >
+        <input
+          aria-label={Locale.Settings.Access.AI302.Endpoint.Title}
+          type="text"
+          value={accessStore.ai302Url}
+          placeholder={AI302.ExampleEndpoint}
+          onChange={(e) =>
+            accessStore.update(
+              (access) => (access.ai302Url = e.currentTarget.value),
+            )
           }
-        >
-          <input
-            aria-label={Locale.Settings.Access.AI302.Endpoint.Title}
-            type="text"
-            value={accessStore.ai302Url}
-            placeholder={AI302.ExampleEndpoint}
-            onChange={(e) =>
-              accessStore.update(
-                (access) => (access.ai302Url = e.currentTarget.value),
-              )
-            }
-          ></input>
-        </ListItem>
-        <ListItem
-          title={Locale.Settings.Access.AI302.ApiKey.Title}
-          subTitle={Locale.Settings.Access.AI302.ApiKey.SubTitle}
-        >
-          <PasswordInput
-            aria-label={Locale.Settings.Access.AI302.ApiKey.Title}
-            value={accessStore.ai302ApiKey}
-            type="text"
-            placeholder={Locale.Settings.Access.AI302.ApiKey.Placeholder}
-            onChange={(e) => {
-              accessStore.update(
-                (access) => (access.ai302ApiKey = e.currentTarget.value),
-              );
-            }}
-          />
-        </ListItem>
-      </>
+        ></input>
+      </ListItem>
+      <ListItem
+        title={Locale.Settings.Access.AI302.ApiKey.Title}
+        subTitle={Locale.Settings.Access.AI302.ApiKey.SubTitle}
+      >
+        <PasswordInput
+          aria-label={Locale.Settings.Access.AI302.ApiKey.Title}
+          value={accessStore.ai302ApiKey}
+          type="text"
+          placeholder={Locale.Settings.Access.AI302.ApiKey.Placeholder}
+          onChange={(e) => {
+            accessStore.update(
+              (access) => (access.ai302ApiKey = e.currentTarget.value),
+            );
+          }}
+        />
+      </ListItem>
+    </>
   );
 
   return (
@@ -2193,9 +2188,7 @@ export function Settings() {
           <UserPromptModal onClose={() => setShowPromptModal(false)} />
         )}
         {shouldShowShortcutModal && (
-          <UserShortcutModal
-            onClose={() => setShowShortcutModal(false)}
-          />
+          <UserShortcutModal onClose={() => setShowShortcutModal(false)} />
         )}
         <List>
           <RealtimeConfigList
