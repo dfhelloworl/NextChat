@@ -83,7 +83,7 @@ import dynamic from "next/dynamic";
 
 import { ChatControllerPool } from "../client/controller";
 import { DalleQuality, DalleStyle, ModelSize } from "../typing";
-import { Prompt, usePromptStore } from "../store/prompt";
+import { Prompt } from "../store/prompt";
 import Locale from "../locales";
 
 import { IconButton } from "./button";
@@ -111,7 +111,8 @@ import {
 import { Avatar } from "./emoji";
 import { ContextPrompts, MaskAvatar, MaskConfig } from "./mask";
 import { useMaskStore } from "../store/mask";
-import { ChatCommandPrefix, useChatCommand, useCommand } from "../command";
+import { useCommand, useSlashCommand } from "../command";
+import { CommandPalette } from "./command-palette";
 import { prettyObject } from "../utils/format";
 import { ExportMessageModal } from "./exporter";
 import { getClientConfig } from "../config/client";
@@ -1034,18 +1035,6 @@ function _Chat() {
   const [attachImages, setAttachImages] = useState<string[]>([]);
   const [uploading, setUploading] = useState(false);
 
-  // prompt hints
-  const promptStore = usePromptStore();
-  const [promptHints, setPromptHints] = useState<RenderPrompt[]>([]);
-  const onSearch = useDebouncedCallback(
-    (text: string) => {
-      const matchedPrompts = promptStore.search(text);
-      setPromptHints(matchedPrompts);
-    },
-    100,
-    { leading: true, trailing: true },
-  );
-
   // auto grow input
   const [inputRows, setInputRows] = useState(2);
   const measure = useDebouncedCallback(
@@ -1067,50 +1056,37 @@ function _Chat() {
   // eslint-disable-next-line react-hooks/exhaustive-deps
   useEffect(measure, [userInput]);
 
-  // chat commands shortcuts
-  const chatCommands = useChatCommand({
-    new: () => chatStore.newSession(),
-    newm: () => navigate(Path.NewChat),
-    prev: () => chatStore.nextSession(-1),
-    next: () => chatStore.nextSession(1),
-    clear: () =>
-      chatStore.updateTargetSession(
-        session,
-        (session) => (session.clearContextIndex = session.messages.length),
-      ),
-    fork: () => chatStore.forkSession(),
-    del: () => chatStore.deleteSession(chatStore.currentSessionIndex),
+  // chat commands and prompt hints
+  const slashCommand = useSlashCommand({
+    commands: {
+      new: () => chatStore.newSession(),
+      newm: () => navigate(Path.NewChat),
+      prev: () => chatStore.nextSession(-1),
+      next: () => chatStore.nextSession(1),
+      clear: () =>
+        chatStore.updateTargetSession(
+          session,
+          (session) => (session.clearContextIndex = session.messages.length),
+        ),
+      fork: () => chatStore.forkSession(),
+      del: () => chatStore.deleteSession(chatStore.currentSessionIndex),
+    },
+    disablePromptHint: config.disablePromptHint,
   });
 
-  // only search prompts when user input is short
-  const SEARCH_TEXT_LIMIT = 30;
   const onInput = (text: string) => {
     setUserInput(text);
-    const n = text.trim().length;
-
-    // clear search results
-    if (n === 0) {
-      setPromptHints([]);
-    } else if (text.match(ChatCommandPrefix)) {
-      setPromptHints(chatCommands.search(text));
-    } else if (!config.disablePromptHint && n < SEARCH_TEXT_LIMIT) {
-      // check if need to trigger auto completion
-      if (text.startsWith("/")) {
-        let searchText = text.slice(1);
-        onSearch(searchText);
-      }
-    }
+    slashCommand.handleInput(text);
   };
 
   const doSubmit = (userInput: string) => {
     if (userInput.trim() === "" && isEmpty(attachImages)) return;
-    const matchCommand = chatCommands.match(userInput);
-    if (matchCommand.matched) {
+
+    if (slashCommand.handleSubmit(userInput)) {
       setUserInput("");
-      setPromptHints([]);
-      matchCommand.invoke();
       return;
     }
+
     setIsLoading(true);
     chatStore
       .onUserInput(userInput, attachImages)
@@ -1118,26 +1094,16 @@ function _Chat() {
     setAttachImages([]);
     chatStore.setLastInput(userInput);
     setUserInput("");
-    setPromptHints([]);
+    slashCommand.clearHints();
     if (!isMobileScreen) inputRef.current?.focus();
     setAutoScroll(true);
   };
 
   const onPromptSelect = (prompt: RenderPrompt) => {
-    setTimeout(() => {
-      setPromptHints([]);
-
-      const matchedChatCommand = chatCommands.match(prompt.content);
-      if (matchedChatCommand.matched) {
-        // if user is selecting a chat command, just trigger it
-        matchedChatCommand.invoke();
-        setUserInput("");
-      } else {
-        // or fill the prompt
-        setUserInput(prompt.content);
-      }
-      inputRef.current?.focus();
-    }, 30);
+    slashCommand.handlePromptSelect(prompt, {
+      setUserInput,
+      focusInput: () => inputRef.current?.focus(),
+    });
   };
 
   // stop response
@@ -1186,7 +1152,7 @@ function _Chat() {
       e.preventDefault();
       return;
     }
-    if (shouldSubmit(e) && promptHints.length === 0) {
+    if (shouldSubmit(e) && !slashCommand.hasHints) {
       doSubmit(userInput);
       e.preventDefault();
     }
@@ -2040,9 +2006,9 @@ function _Chat() {
                 })}
             </div>
             <div className={styles["chat-input-panel"]}>
-              <PromptHints
-                prompts={promptHints}
-                onPromptSelect={onPromptSelect}
+              <CommandPalette
+                items={slashCommand.hints}
+                onSelect={onPromptSelect}
               />
 
               <ChatActions
@@ -2054,15 +2020,14 @@ function _Chat() {
                 hitBottom={hitBottom}
                 uploading={uploading}
                 showPromptHints={() => {
-                  // Click again to close
-                  if (promptHints.length > 0) {
-                    setPromptHints([]);
+                  if (slashCommand.hasHints) {
+                    slashCommand.clearHints();
                     return;
                   }
 
                   inputRef.current?.focus();
                   setUserInput("/");
-                  onSearch("");
+                  slashCommand.showAllPrompts();
                 }}
                 setShowShortcutKeyModal={setShowShortcutKeyModal}
                 setUserInput={setUserInput}
