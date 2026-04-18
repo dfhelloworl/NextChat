@@ -290,7 +290,7 @@ function EditShortcutModal(props: {
     }
 
     if (existingShortcut && props.id) {
-      shortcutStore.update(props.id, (shortcut) => {
+      shortcutStore.updateShortcut(props.id, (shortcut) => {
         shortcut.triggerWord = triggerWord.trim();
         shortcut.displayName = displayName.trim();
         shortcut.systemPrompt = systemPrompt.trim();
