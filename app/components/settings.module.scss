@@ -78,3 +78,36 @@
     overflow:visible ;
   }
 }
+
+.edit-shortcut-field {
+  display: flex;
+  flex-direction: column;
+  margin-bottom: 16px;
+
+  .edit-shortcut-label {
+    font-size: 14px;
+    font-weight: bold;
+    margin-bottom: 8px;
+    color: var(--text-primary);
+  }
+}
+
+.shortcut-trigger {
+  color: var(--primary);
+  font-weight: bold;
+  margin-right: 8px;
+  background-color: rgba(99, 102, 241, 0.1);
+  padding: 2px 8px;
+  border-radius: 4px;
+}
+
+.shortcut-name {
+  color: var(--text-primary);
+}
+
+.user-prompt-empty {
+  padding: 40px 20px;
+  text-align: center;
+  color: var(--text-secondary);
+  font-size: 14px;
+}

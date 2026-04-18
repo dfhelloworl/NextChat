@@ -78,6 +78,7 @@ import {
   AI302,
 } from "../constant";
 import { Prompt, SearchService, usePromptStore } from "../store/prompt";
+import { Shortcut, useShortcutStore } from "../store/shortcut";
 import { ErrorBoundary } from "./error";
 import { InputRange } from "./input-range";
 import { useNavigate } from "react-router-dom";
@@ -238,6 +239,250 @@ function UserPromptModal(props: { onClose?: () => void }) {
         <EditPromptModal
           id={editingPromptId!}
           onClose={() => setEditingPromptId(undefined)}
+        />
+      )}
+    </div>
+  );
+}
+
+function EditShortcutModal(props: {
+  id?: string;
+  onClose: () => void;
+  onSave?: () => void;
+}) {
+  const shortcutStore = useShortcutStore();
+  const existingShortcut = props.id ? shortcutStore.get(props.id) : undefined;
+
+  const [triggerWord, setTriggerWord] = useState(
+    existingShortcut?.triggerWord ?? "",
+  );
+  const [displayName, setDisplayName] = useState(
+    existingShortcut?.displayName ?? "",
+  );
+  const [systemPrompt, setSystemPrompt] = useState(
+    existingShortcut?.systemPrompt ?? "",
+  );
+
+  const handleSave = () => {
+    if (!triggerWord.trim()) {
+      showToast(Locale.Settings.Shortcut.EditModal.TriggerWordRequired);
+      return;
+    }
+    if (!displayName.trim()) {
+      showToast(Locale.Settings.Shortcut.EditModal.DisplayNameRequired);
+      return;
+    }
+    if (!systemPrompt.trim()) {
+      showToast(Locale.Settings.Shortcut.EditModal.SystemPromptRequired);
+      return;
+    }
+
+    const existingByTrigger = shortcutStore.getByTriggerWord(triggerWord);
+    if (
+      existingByTrigger &&
+      (!props.id || existingByTrigger.id !== props.id)
+    ) {
+      showToast(Locale.Settings.Shortcut.EditModal.TriggerWordExists);
+      return;
+    }
+
+    if (existingShortcut && props.id) {
+      shortcutStore.update(props.id, (shortcut) => {
+        shortcut.triggerWord = triggerWord.trim();
+        shortcut.displayName = displayName.trim();
+        shortcut.systemPrompt = systemPrompt.trim();
+      });
+    } else {
+      shortcutStore.add({
+        triggerWord: triggerWord.trim(),
+        displayName: displayName.trim(),
+        systemPrompt: systemPrompt.trim(),
+      });
+    }
+
+    props.onSave?.();
+    props.onClose();
+  };
+
+  return (
+    <div className="modal-mask">
+      <Modal
+        title={
+          existingShortcut
+            ? Locale.Settings.Shortcut.EditModal.Title
+            : Locale.Settings.Shortcut.EditModal.CreateTitle
+        }
+        onClose={props.onClose}
+        actions={[
+          <IconButton
+            key="cancel"
+            onClick={props.onClose}
+            text={Locale.Settings.Shortcut.EditModal.Cancel}
+            bordered
+          />,
+          <IconButton
+            key="save"
+            onClick={handleSave}
+            text={Locale.Settings.Shortcut.EditModal.Save}
+            type="primary"
+          />,
+        ]}
+      >
+        <div className={styles["edit-prompt-modal"]}>
+          <div className={styles["edit-shortcut-field"]}>
+            <label className={styles["edit-shortcut-label"]}>
+              {Locale.Settings.Shortcut.TriggerWord}
+            </label>
+            <input
+              type="text"
+              value={triggerWord}
+              placeholder={Locale.Settings.Shortcut.TriggerWordPlaceholder}
+              className={styles["edit-prompt-title"]}
+              onInput={(e) => setTriggerWord(e.currentTarget.value)}
+            />
+          </div>
+          <div className={styles["edit-shortcut-field"]}>
+            <label className={styles["edit-shortcut-label"]}>
+              {Locale.Settings.Shortcut.DisplayName}
+            </label>
+            <input
+              type="text"
+              value={displayName}
+              placeholder={Locale.Settings.Shortcut.DisplayNamePlaceholder}
+              className={styles["edit-prompt-title"]}
+              onInput={(e) => setDisplayName(e.currentTarget.value)}
+            />
+          </div>
+          <div className={styles["edit-shortcut-field"]}>
+            <label className={styles["edit-shortcut-label"]}>
+              {Locale.Settings.Shortcut.SystemPrompt}
+            </label>
+            <Input
+              value={systemPrompt}
+              placeholder={Locale.Settings.Shortcut.SystemPromptPlaceholder}
+              className={styles["edit-prompt-content"]}
+              rows={10}
+              onInput={(e) => setSystemPrompt(e.currentTarget.value)}
+            />
+          </div>
+        </div>
+      </Modal>
+    </div>
+  );
+}
+
+function UserShortcutModal(props: { onClose?: () => void }) {
+  const shortcutStore = useShortcutStore();
+  const [searchInput, setSearchInput] = useState("");
+  const [editingShortcutId, setEditingShortcutId] = useState<string>();
+  const [isCreating, setIsCreating] = useState(false);
+
+  const shortcuts = shortcutStore.search(searchInput);
+
+  const handleDelete = async (id: string) => {
+    if (await showConfirm(Locale.Settings.Shortcut.DeleteConfirm)) {
+      shortcutStore.remove(id);
+    }
+  };
+
+  const handleCreate = () => {
+    setIsCreating(true);
+    setEditingShortcutId(undefined);
+  };
+
+  const handleEdit = (id: string) => {
+    setEditingShortcutId(id);
+    setIsCreating(false);
+  };
+
+  const handleCloseEdit = () => {
+    setEditingShortcutId(undefined);
+    setIsCreating(false);
+  };
+
+  return (
+    <div className="modal-mask">
+      <Modal
+        title={Locale.Settings.Shortcut.Modal.Title}
+        onClose={() => props.onClose?.()}
+        actions={[
+          <IconButton
+            key="add"
+            onClick={handleCreate}
+            icon={<AddIcon />}
+            bordered
+            text={Locale.Settings.Shortcut.Modal.AddButton}
+          />,
+        ]}
+      >
+        <div className={styles["user-prompt-modal"]}>
+          <input
+            type="text"
+            className={styles["user-prompt-search"]}
+            placeholder={Locale.Settings.Shortcut.Modal.SearchPlaceholder}
+            value={searchInput}
+            onInput={(e) => setSearchInput(e.currentTarget.value)}
+          ></input>
+
+          <div className={styles["user-prompt-list"]}>
+            {shortcuts.length === 0 ? (
+              <div className={styles["user-prompt-empty"]}>
+                {searchInput.length > 0
+                  ? Locale.Settings.Shortcut.Modal.NoResults
+                  : Locale.Settings.Shortcut.Modal.Empty}
+              </div>
+            ) : (
+              shortcuts.map((shortcut) => (
+                <div
+                  className={styles["user-prompt-item"]}
+                  key={shortcut.id}
+                >
+                  <div className={styles["user-prompt-header"]}>
+                    <div className={styles["user-prompt-title"]}>
+                      <span className={styles["shortcut-trigger"]}>
+                        {shortcut.triggerWord}
+                      </span>
+                      <span className={styles["shortcut-name"]}>
+                        {shortcut.displayName}
+                      </span>
+                    </div>
+                    <div
+                      className={
+                        styles["user-prompt-content"] + " one-line"
+                      }
+                    >
+                      {shortcut.systemPrompt}
+                    </div>
+                  </div>
+
+                  <div className={styles["user-prompt-buttons"]}>
+                    <IconButton
+                      icon={<ClearIcon />}
+                      className={styles["user-prompt-button"]}
+                      onClick={() => handleDelete(shortcut.id)}
+                    />
+                    <IconButton
+                      icon={<EditIcon />}
+                      className={styles["user-prompt-button"]}
+                      onClick={() => handleEdit(shortcut.id)}
+                    />
+                    <IconButton
+                      icon={<CopyIcon />}
+                      className={styles["user-prompt-button"]}
+                      onClick={() => copyToClipboard(shortcut.systemPrompt)}
+                    />
+                  </div>
+                </div>
+              ))
+            )}
+          </div>
+        </div>
+      </Modal>
+
+      {(editingShortcutId !== undefined || isCreating) && (
+        <EditShortcutModal
+          id={editingShortcutId}
+          onClose={handleCloseEdit}
         />
       )}
     </div>
@@ -645,6 +890,10 @@ export function Settings() {
   const builtinCount = SearchService.count.builtin;
   const customCount = promptStore.getUserPrompts().length ?? 0;
   const [shouldShowPromptModal, setShowPromptModal] = useState(false);
+
+  const shortcutStore = useShortcutStore();
+  const shortcutCount = shortcutStore.getAll().length ?? 0;
+  const [shouldShowShortcutModal, setShowShortcutModal] = useState(false);
 
   const showUsage = accessStore.isAuthorized();
   useEffect(() => {
@@ -1813,6 +2062,20 @@ export function Settings() {
               onClick={() => setShowPromptModal(true)}
             />
           </ListItem>
+
+          <ListItem
+            title={Locale.Settings.Shortcut.Title}
+            subTitle={Locale.Settings.Shortcut.SubTitle}
+          >
+            <IconButton
+              aria={
+                Locale.Settings.Shortcut.Title + Locale.Settings.Shortcut.Edit
+              }
+              icon={<EditIcon />}
+              text={Locale.Settings.Shortcut.Edit}
+              onClick={() => setShowShortcutModal(true)}
+            />
+          </ListItem>
         </List>
 
         <List id={SlotID.CustomModel}>
@@ -1928,6 +2191,11 @@ export function Settings() {
 
         {shouldShowPromptModal && (
           <UserPromptModal onClose={() => setShowPromptModal(false)} />
+        )}
+        {shouldShowShortcutModal && (
+          <UserShortcutModal
+            onClose={() => setShowShortcutModal(false)}
+          />
         )}
         <List>
           <RealtimeConfigList
